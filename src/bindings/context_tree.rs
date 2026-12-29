@@ -71,6 +71,75 @@ impl PyReadHandle {
         to_py_object(py, &value)
     }
 
+    /// Compile a selector into payload-free eligibility for this pinned snapshot.
+    #[pyo3(signature = (selector, allow_expensive_selector=false))]
+    fn search_selector_eligibility(
+        &self,
+        py: Python<'_>,
+        selector: &str,
+        allow_expensive_selector: bool,
+    ) -> PyResult<Py<PyAny>> {
+        let indexed = self.indexed()?;
+        let eligibility = py
+            .detach(|| indexed.search_selector_eligibility(selector, allow_expensive_selector))
+            .map_err(pact_err_to_py)?;
+        to_py_object(py, &eligibility)
+    }
+
+    /// Read bounded, payload-free metadata in selector-ordinal order.
+    #[pyo3(signature = (after_ordinal=None, max_components=256, max_metadata_bytes=1048576))]
+    fn search_source_page(
+        &self,
+        py: Python<'_>,
+        after_ordinal: Option<u64>,
+        max_components: usize,
+        max_metadata_bytes: usize,
+    ) -> PyResult<Py<PyAny>> {
+        let indexed = self.indexed()?;
+        let page = py
+            .detach(|| {
+                indexed.search_source_page(after_ordinal, max_components, max_metadata_bytes)
+            })
+            .map_err(pact_err_to_py)?;
+        to_py_object(py, &page)
+    }
+
+    /// Read canonical UTF-8-safe field bytes from a native locator mapping.
+    fn read_search_field(
+        &self,
+        py: Python<'_>,
+        locator: &Bound<'_, PyAny>,
+        max_bytes: usize,
+    ) -> PyResult<Py<PyAny>> {
+        let indexed = self.indexed()?;
+        let locator =
+            pythonize::depythonize::<pact::SearchFieldLocator>(locator).map_err(|error| {
+                py_invalid_input(format!("invalid Pact search field locator: {error}"))
+            })?;
+        let page = py
+            .detach(|| indexed.read_search_field(&locator, max_bytes))
+            .map_err(pact_err_to_py)?;
+        to_py_object(py, &page)
+    }
+
+    /// Hydrate final-hit locator mappings under one total byte budget.
+    fn hydrate_search_hits(
+        &self,
+        py: Python<'_>,
+        hits: &Bound<'_, PyAny>,
+        max_total_bytes: usize,
+    ) -> PyResult<Py<PyAny>> {
+        let indexed = self.indexed()?;
+        let hits =
+            pythonize::depythonize::<Vec<pact::SearchHitLocator>>(hits).map_err(|error| {
+                py_invalid_input(format!("invalid Pact search hit locators: {error}"))
+            })?;
+        let hydrated = py
+            .detach(|| indexed.hydrate_search_hits(&hits, max_total_bytes))
+            .map_err(pact_err_to_py)?;
+        to_py_object(py, &hydrated)
+    }
+
     fn traces(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
         self.ensure_open()?;
         let indexed = self.indexed()?;
@@ -511,7 +580,7 @@ impl PyContextTree {
             Some(other) => {
                 return Err(PactError::new_err(format!(
                     "unknown projection scope {other:?}; use 'current' or 'archive'"
-                )))
+                )));
             }
         };
         match self.inner.project(pact::ProjectionRequest::Xml { mode }) {
