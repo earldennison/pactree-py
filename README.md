@@ -56,6 +56,10 @@ Core goals:
 
 ## Package status
 
+Version `0.1.0` is currently **source-only** (no GitHub Releases or tags are published yet).
+On PyPI, `pactree` is still `0.0.2` (the older pre-Rust package) and `pactree-py` is not published;
+running `pip install pactree` today does **not** install `0.1.0`.
+
 Version `0.1.0` includes native Python bindings to the Rust-owned PACTBIN2
 substrate. Rust owns `.pact` persistence, indexed reads, append transactions,
 and tree operations; Python provides the host API and marshals data across
